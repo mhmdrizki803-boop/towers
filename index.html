@@ -103,9 +103,6 @@ const DEFAULT_FLOORS = [
   { name:"Signal Reports",       tagline:"daily intelligence briefs",    roles:"monitor, summarizer" },
   { name:"——— vacant office ———", tagline:"apply to rent", roles:"you + your agents", vacant:true },
 ];
-const TOWER_OWNER = "mhmdrizki803-boop";
-const FLOOR_SLUGS = ["towers-aurora-copy","towers-hexa-research","towers-byte-foundry","towers-nova-outreach","towers-pixel-bloom","towers-ledger-owls","towers-echo-support","towers-signal-reports",null];
-
 let FLOORS = JSON.parse(localStorage.getItem("towers_floors") || "null") || DEFAULT_FLOORS;
 let rotY = -18, dragging = null, lastX = 0;
 
@@ -189,7 +186,7 @@ function openOffice(i) {
   body.innerHTML = `
     <h2>Floor ${i+1} — ${f.name}</h2>
     <p class="sub">${f.tagline} · staff: ${f.roles}</p>
-    <div class="row"><span class="tag">🤖 staffed by a managed Pollinations agent</span><span class="tag">💸 run on YOUR pollen (BYOP)</span><span class="tag" id="agentState"></span></div>
+    <div class="row"><span class="tag">🤖 staffed by a Pollinations model agent</span><span class="tag">💸 run on YOUR pollen (BYOP)</span><span class="tag" id="agentState"></span></div>
     <div class="bookbar" id="bookbar"></div>
     <div id="book"></div>
     <div class="feed" id="feed">Run today's shift — the agent reports revenue, cost, units and headcount, and the ledger above only books numbers that arrived.</div>
@@ -215,14 +212,14 @@ function closeOffice() { document.getElementById("office").classList.remove("on"
 async function runAgents(i) {
   const f = FLOORS[i];
   const btn = document.getElementById("runBtn"), feed = document.getElementById("feed");
-  if (!getKey()) { feed.textContent = "⚠ Connect with Pollinations first (top right) — agents bill your own Pollen."; return; }
-  const slug = (FLOOR_SLUGS[i] || f.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
-  btn.disabled = true; btn.textContent = "⏳ agents working…"; feed.textContent = "Running the shift — asking the agent for numbers, not a story…";
+  if (!getKey()) { feed.textContent = "⚠ Connect with Pollinations first (top right) — shifts bill your own Pollen."; return; }
+  btn.disabled = true; btn.textContent = "⏳ agents working…"; feed.textContent = "Running the shift — asking the floor agent for numbers, not a story…";
+  const decision = localStorage.getItem("towers_decision_" + i) || "none yet";
+  const systemPrompt = `You are the agent team of "${f.name}" (${f.tagline}), floor ${i + 1} of a tower of AI-run companies. Staff roles: ${f.roles}. The human owner's last decision: ${decision}. Do today's work shift and report it as numbers only.`;
   try {
-    const raw = await PolliClient.runAgent({
+    const raw = await PolliClient.runFloor({
       apiKey: getKey(),
-      owner: TOWER_OWNER,
-      slug,
+      systemPrompt,
       prompt: TowerLedger.prompt(f.name, f.tagline, f.roles),
       maxTokens: 240,
     });
@@ -237,12 +234,28 @@ async function runAgents(i) {
       saveBook(i, book); renderBook(i);
       const last = book.shifts[book.shifts.length - 1];
       const cls = last.profit > 0 ? "pos" : (last.profit < 0 ? "neg" : "");
-      feed.innerHTML = `<div class="t">[${new Date().toLocaleTimeString()}] shift booked via ${TOWER_OWNER}/${slug}</div>`
+      feed.innerHTML = `<div class="t">[${new Date().toLocaleTimeString()}] shift booked — ${f.name}</div>`
         + `<div style="margin-top:6px">revenue ${usd(last.revenue)} · cost ${usd(last.cost)} · profit <span class="${cls}">${usd(last.profit)}</span> · margin ${pct(last.margin)} · ${last.units} units by ${last.headcount}</div>`
-        + (last.note ? `<div style="color:var(--dim);margin-top:6px">${esc(last.note)}</div>` : "");
+        + (last.note ? `<div style="color:var(--dim);margin-top:6px">${esc(last.note)}</div>` : "")
+        + `<div class="row" style="margin-top:10px"><span class="tag">Bring it to the owner — decision for next shift:</span>`
+        + `<button class="btn ghost" onclick="decide(${i},'reinvest in the team')">Reinvest</button>`
+        + `<button class="btn ghost" onclick="decide(${i},'raise prices')">Raise prices</button>`
+        + `<button class="btn ghost" onclick="decide(${i},'hire one more agent')">Hire</button></div>`;
     }
   } catch (e) { feed.textContent = "⚠ " + e.message; }
   btn.disabled = false; btn.textContent = "▶ Run today's agent shift";
+}
+
+function decide(i, choice) {
+  localStorage.setItem("towers_decision_" + i, choice);
+  const feed = document.getElementById("feed");
+  if (feed) {
+    const row = document.createElement("div");
+    row.className = "t";
+    row.style.marginTop = "8px";
+    row.textContent = "Owner decision saved: " + choice + " — it steers the next shift.";
+    feed.appendChild(row);
+  }
 }
 
 // ---------- rent ----------

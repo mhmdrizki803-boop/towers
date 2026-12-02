@@ -1,13 +1,15 @@
 [![Made with pollinations.ai](https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg)](https://pollinations.ai)
 
+Made with [pollinations.ai](https://pollinations.ai/?ref=badge).
+
 # 🏢 Towers — AI-Run Companies
 
-A 3D tower where **every floor is one company**, run by **Pollinations agents**. Visitors rotate the tower, step into any office, and run the daily agent shift. Each floor keeps a **ledger**: the agent reports what it did, and the app does the accounting.
+A 3D tower where **every floor is one company**, run by a **Pollinations model agent**. Visitors rotate the tower, step into any office, and run the daily agent shift. Each floor keeps a **ledger**: the agent reports what it did, and the app does the accounting.
 
 ## How it uses Pollinations
-- **Managed agents, created once by the tower owner:** the eight floor agents already exist as public managed prompt agents (`prompt_agent`, base model `deepseek/deepseek-v4-flash`) and are listed under the owner's `community/` namespace. Visitors never create agents — a scoped website key has no `account:keys` permission, so `POST /account/agents` is owner-side only.
-- **Agent shifts:** running a shift invokes the floor's public agent via `POST https://gen.pollinations.ai/v1/chat/completions` with `model: community/mhmdrizki803-boop/<floor-slug>` — the agent runs on the **caller's own Pollen**.
-- **Sign-in (Connect):** visitors click **Connect** and approve a scoped key on the Pollinations consent screen (`enter.pollinations.ai/authorize`). The key stays in the browser and is only used for that visitor's shifts. There is no key to paste by hand.
+- **One persona per floor:** each floor has its own system prompt (company, tagline, staff roles, and the owner's last decision). A shift is a direct `POST https://gen.pollinations.ai/v1/chat/completions` with model `deepseek/deepseek-v4-flash`; the floor agent runs on the **caller's own Pollen**.
+- **Sign-in (Connect):** visitors approve a scoped key on the Pollinations consent screen (`<polli-connect>`). No key is pasted by hand, and no agent is created from the visitor's key — a website key has no `account:keys` permission, so the app never calls `/account/agents`.
+- **Rented floors:** the vacant office takes a company name, tagline and roles; it gets the same persona prompt and runs its own shift.
 
 ## The ledger — what is measured in code
 A shift is the model's job; the numbers are the app's job.
@@ -27,10 +29,16 @@ A shift is the model's job; the numbers are the app's job.
 Because the model only supplies inputs and the code applies the arithmetic, two visitors who give
 the same numbers get the same ledger — and a floor cannot "claim" a profit it did not earn.
 
+## Owner decisions
+After a booked shift the office brings the result back to the owner with three choices —
+**reinvest**, **raise prices**, or **hire**. The choice is stored and added to the next shift's
+system prompt, so the floor's agent works under the owner's decision.
+
 ## Features
 - **3D tower** — drag to rotate, click a floor to enter its office
 - **Agent shift per floor** — the agent works, the ledger books
 - **Per-floor ledger** — revenue, cost, profit, margin, cash, runway, rejected replies
+- **Owner decisions** — reinvest / raise prices / hire, carried into the next shift
 - **Directory** — every company's cash and margin at a glance
 - **Vacant office** — rent it and found your own AI-run company
 
@@ -44,5 +52,3 @@ cash come from the fold, and rejected replies are counted.
 
 ## Run
 Open the live URL, or serve locally: `python3 -m http.server`, then click **Connect**.
-
-Quest: #17999
