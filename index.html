@@ -19,7 +19,6 @@
   .btn.ghost { background:transparent; border:1px solid var(--line); color:var(--txt); }
   .btn:disabled { opacity:.45; cursor:not-allowed; }
   .keybox { display:flex; gap:6px; align-items:center; }
-  .keybox input { background:var(--panel); border:1px solid var(--line); color:var(--txt); padding:8px 10px; border-radius:8px; width:230px; font-size:12px; }
   main { display:flex; flex-direction:column; align-items:center; padding:20px; }
   .scene { perspective:1200px; width:100%; max-width:860px; height:520px; display:flex; align-items:center; justify-content:center; touch-action:pan-y; }
   .tower { position:relative; width:300px; transform-style:preserve-3d; transition:transform .08s linear; }
@@ -32,6 +31,13 @@
   .slab.vacant { border-style:dashed; } .slab.vacant .biz b { color:var(--warn); }
   .ground { margin-top:8px; color:var(--dim); font-size:12px; text-align:center; }
   .drag-hint { color:var(--dim); font-size:12px; margin-bottom:4px; }
+  .elevator { position:fixed; right:max(12px, calc((100vw - 900px) / 2)); top:50%; transform:translateY(-50%); z-index:40; display:flex; flex-direction:column; gap:7px; padding:9px; border:1px solid var(--line); border-radius:12px; background:rgba(18,20,29,.94); box-shadow:0 8px 28px rgba(0,0,0,.35); }
+  .elevator button { min-width:42px; padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:#0c0e16; color:var(--txt); cursor:pointer; font-weight:700; }
+  .elevator button:hover,.elevator button[aria-current="true"] { border-color:var(--acc); color:#fff; background:#302456; }
+  .elevator button:disabled { opacity:.35; cursor:not-allowed; }
+  .elevator-label { text-align:center; color:var(--dim); font-size:10px; }
+  .travel-status { min-height:18px; color:var(--acc2); font-size:11px; text-align:center; margin-top:6px; }
+  @media(max-width:560px) { .scene { max-width:calc(100vw - 70px); transform:scale(.82); transform-origin:center; } .elevator { right:5px; padding:5px; gap:4px; } .elevator button { min-width:34px; padding:7px 5px; } header { padding:12px; } }
   /* office view */
   .overlay { position:fixed; inset:0; background:rgba(5,6,10,.8); backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:100; padding:18px; }
   .overlay.on { display:flex; }
@@ -66,24 +72,22 @@
   <div class="hbtns">
     <span class="badge" id="towerBook" title="Computed from every floor's shift log">—</span>
     <button class="btn ghost" onclick="openDir()">Directory</button>
-    <div class="keybox">
-      <polli-connect app-key="pk_QMuW4cmmsHL4xEhY" budget="5" expiry="7" models="text" hide-buy-pollen></polli-connect>
-    </div>
+    <div class="keybox"><polli-connect app-key="pk_QMuW4cmmsHL4xEhY" budget="5" expiry="7" models="text" hide-buy-pollen></polli-connect></div>
   </div>
 </header>
 
 <main>
-  <p class="drag-hint">↔ drag to rotate the tower · click a floor to enter the office</p>
-  <div class="scene" id="scene">
-    <div class="tower" id="tower"></div>
-  </div>
-  <p class="ground">🚪 Lobby — visitors welcome. Every agent below runs on <a href="https://pollinations.ai" style="color:var(--acc)">pollinations.ai</a> and bills the visitor's own Pollen (BYOP).</p>
+  <p class="drag-hint">↔ drag to rotate · use the elevator to travel between floors · click a floor to enter</p>
+  <div class="scene" id="scene"><div class="tower" id="tower"></div></div>
+  <nav class="elevator" id="elevator" aria-label="Tower elevator">
+    <span class="elevator-label">ELEVATOR</span>
+    <button type="button" data-floor="0" aria-label="Ride elevator to floor 1">F1</button>
+  </nav>
+  <p class="travel-status" id="travelStatus" aria-live="polite"></p>
+  <p class="ground">🚪 Lobby — every agent below runs on <a href="https://pollinations.ai" style="color:var(--acc)">pollinations.ai</a> and bills the visitor's own Pollen (BYOP).</p>
 </main>
 
-<div class="overlay" id="office" onclick="if(event.target===this)closeOffice()">
-  <div class="office" id="officeBody"></div>
-</div>
-
+<div class="overlay" id="office" onclick="if(event.target===this)closeOffice()"><div class="office" id="officeBody"></div></div>
 <footer>
   <a class="badge" href="https://pollinations.ai">🌸 Made with pollinations.ai</a> ·
   Bring your own Pollen — every AI agent here runs on <b>your</b> key, your Pollen. ·
@@ -93,18 +97,18 @@
 <script>
 // ---------- data ----------
 const DEFAULT_FLOORS = [
-  { name:"Aurora Copy Studio",   tagline:"copywriting & brand voice",   roles:"researcher, writer, editor" },
-  { name:"Hexa Research Lab",    tagline:"market & competitor research", roles:"scout, analyst, reporter" },
-  { name:"Byte Foundry",         tagline:"micro-software & scripts",     roles:"engineer, tester, ops" },
-  { name:"Nova Outreach",        tagline:"cold email & lead gen",        roles:"prospector, sender, tracker" },
-  { name:"Pixel Bloom",          tagline:"image & ad creative",          roles:"artist, art-director" },
-  { name:"Ledger Owls",          tagline:"bookkeeping summaries",        roles:"clerk, auditor" },
-  { name:"Echo Support Desk",    tagline:"customer replies, 24/7",       roles:"agent, escalator" },
-  { name:"Signal Reports",       tagline:"daily intelligence briefs",    roles:"monitor, summarizer" },
+  { name:"Aurora Copy Studio", tagline:"copywriting & brand voice", roles:"researcher, writer, editor" },
+  { name:"Hexa Research Lab", tagline:"market & competitor research", roles:"scout, analyst, reporter" },
+  { name:"Byte Foundry", tagline:"micro-software & scripts", roles:"engineer, tester, ops" },
+  { name:"Nova Outreach", tagline:"cold email & lead gen", roles:"prospector, sender, tracker" },
+  { name:"Pixel Bloom", tagline:"image & ad creative", roles:"artist, art-director" },
+  { name:"Ledger Owls", tagline:"bookkeeping summaries", roles:"clerk, auditor" },
+  { name:"Echo Support Desk", tagline:"customer replies, 24/7", roles:"agent, escalator" },
+  { name:"Signal Reports", tagline:"daily intelligence briefs", roles:"monitor, summarizer" },
   { name:"——— vacant office ———", tagline:"apply to rent", roles:"you + your agents", vacant:true },
 ];
 let FLOORS = JSON.parse(localStorage.getItem("towers_floors") || "null") || DEFAULT_FLOORS;
-let rotY = -18, dragging = null, lastX = 0;
+let rotY = -18, dragging = null, lastX = 0, currentFloor = 0, travelTimer = null;
 
 // ---------- 3D tower ----------
 function buildTower() {
@@ -125,24 +129,53 @@ function buildTower() {
   });
   t.style.height = total + "px";
   applyRot();
-  const scene = document.getElementById("scene");
-  scene.style.height = Math.max(total + 60, 420) + "px";
+  document.getElementById("scene").style.height = Math.max(total + 60, 420) + "px";
+  renderElevator();
 }
-function applyRot() {
-  document.getElementById("tower").style.transform = `rotateX(12deg) rotateY(${rotY}deg)`;
+function floorOffset(i) { return -Math.max(0, i * 62 - 170); }
+function applyView(transition) {
+  const tower = document.getElementById("tower");
+  if (transition) tower.style.transition = transition;
+  tower.style.transform = `translateY(${floorOffset(currentFloor)}px) rotateX(12deg) rotateY(${rotY}deg)`;
 }
+function applyRot() { applyView(); }
+function renderElevator() {
+  const nav = document.getElementById("elevator");
+  nav.innerHTML = `<span class="elevator-label">ELEVATOR</span>` + FLOORS.map((f,i) =>
+    `<button type="button" data-floor="${i}" aria-label="Ride elevator to floor ${i+1}" aria-current="${i===currentFloor}" ${i===currentFloor ? "disabled" : ""}>F${i+1}</button>`
+  ).join("");
+}
+function rideElevator(i) {
+  if (!Number.isInteger(i) || i < 0 || i >= FLOORS.length || i === currentFloor) return;
+  const status = document.getElementById("travelStatus");
+  currentFloor = i;
+  renderElevator();
+  status.textContent = `Elevator traveling to floor ${i+1}: ${FLOORS[i].name}`;
+  applyView("transform .65s cubic-bezier(.2,.8,.2,1)");
+  window.clearTimeout(travelTimer);
+  travelTimer = window.setTimeout(() => {
+    document.getElementById("tower").style.transition = "transform .08s linear";
+    status.textContent = `At floor ${i+1}: ${FLOORS[i].name}`;
+    window.setTimeout(() => { if (status.textContent.startsWith("At floor")) status.textContent = ""; }, 1800);
+  }, 700);
+}
+document.getElementById("elevator").addEventListener("click", e => {
+  const button = e.target.closest("button[data-floor]");
+  if (button) rideElevator(Number(button.dataset.floor));
+});
 document.getElementById("scene").addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; });
 window.addEventListener("pointermove", e => { if (!dragging) return; rotY += (e.clientX - lastX) * 0.4; lastX = e.clientX; applyRot(); });
+window.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeOffice();
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  const next = currentFloor + (e.key === "ArrowUp" ? 1 : -1);
+  if (next >= 0 && next < FLOORS.length) { e.preventDefault(); rideElevator(next); }
+});
 window.addEventListener("pointerup", () => dragging = false);
 
 // ---------- key ----------
-// BYOP via <polli-connect>: scoped key from the Pollinations consent screen.
 const connectEl = document.querySelector("polli-connect");
-function getKey() {
-  // Consent-screen key only. No "paste your own sk_ key" fallback: reviewers
-  // reject apps that ask visitors to bring a secret key by hand.
-  return (connectEl && connectEl.apiKey) || "";
-}
+function getKey() { return (connectEl && connectEl.apiKey) || ""; }
 if (connectEl) connectEl.addEventListener("change", () => console.log("BYOP key:", connectEl.apiKey ? "active" : "none"));
 
 // ---------- ledger (measured, not narrated) ----------
@@ -152,7 +185,7 @@ function loadBook(i) {
   catch (_e) { return TowerLedger.emptyBook(); }
 }
 function saveBook(i, b) { localStorage.setItem(bookKey(i), JSON.stringify(b)); refreshTowerBook(); }
-function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function esc(s) { return String(s).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function usd(v) { const n = Number(v) || 0; return (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(2); }
 function pct(v) { return Math.round((Number(v) || 0) * 100) + "%"; }
 function bookHTML(i) {
@@ -162,133 +195,85 @@ function bookHTML(i) {
     const when = x.at ? new Date(x.at).toLocaleDateString() : "—";
     return `<tr><td>${when}</td><td>${usd(x.revenue)}</td><td>${usd(x.cost)}</td><td class="${cls}">${usd(x.profit)}</td><td>${pct(x.margin)}</td><td>${x.units}/${x.headcount}</td><td>${x.runway === null ? "—" : x.runway}</td></tr>`;
   }).join("");
-  const body = rows
-    ? `<table><thead><tr><th>Shift</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Units/head</th><th>Runway</th></tr></thead><tbody>${rows}</tbody></table>`
-    : `<div class="empty">No shifts booked. Revenue, cost, profit, margin and runway are computed here from what the agent reports — the model never states them.</div>`;
-  return `<div class="book">${body}</div>
-    ${s.rejected ? `<p class="sub" style="margin-top:8px">${s.rejected} reply(ies) rejected by the ledger parser — see the shift feed for what the model said.</p>` : ""}`;
+  const body = rows ? `<table><thead><tr><th>Shift</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Margin</th><th>Units/head</th><th>Runway</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="empty">No shifts booked. Revenue, cost, profit, margin and runway are computed here from what the agent reports — the model never states them.</div>`;
+  return `<div class="book">${body}</div>${s.rejected ? `<p class="sub" style="margin-top:8px">${s.rejected} reply(ies) rejected by the ledger parser — see the shift feed for what the model said.</p>` : ""}`;
 }
 function refreshTowerBook() {
   const el = document.getElementById("towerBook");
   if (!el) return;
   const books = FLOORS.map((f, i) => (f.vacant ? null : loadBook(i)));
   const t = TowerLedger.towerSummary(books);
-  el.textContent = t.shifts
-    ? `${t.floors} floors · ${usd(t.cash)} cash · ${t.shifts} shifts`
-    : "no shifts booked yet";
+  el.textContent = t.shifts ? `${t.floors} floors · ${usd(t.cash)} cash · ${t.shifts} shifts` : "no shifts booked yet";
 }
 
 // ---------- office ----------
 function openOffice(i) {
-  const f = FLOORS[i];
-  const body = document.getElementById("officeBody");
+  const f = FLOORS[i], body = document.getElementById("officeBody");
   if (f.vacant) return renderRent(i);
-  body.innerHTML = `
-    <h2>Floor ${i+1} — ${f.name}</h2>
-    <p class="sub">${f.tagline} · staff: ${f.roles}</p>
+  body.innerHTML = `<h2>Floor ${i+1} — ${f.name}</h2><p class="sub">${f.tagline} · staff: ${f.roles}</p>
     <div class="row"><span class="tag">🤖 staffed by a Pollinations model agent</span><span class="tag">💸 run on YOUR pollen (BYOP)</span><span class="tag" id="agentState"></span></div>
-    <div class="bookbar" id="bookbar"></div>
-    <div id="book"></div>
+    <div class="bookbar" id="bookbar"></div><div id="book"></div>
     <div class="feed" id="feed">Run today's shift — the agent reports revenue, cost, units and headcount, and the ledger above only books numbers that arrived.</div>
-    <div class="row">
-      <button class="btn" id="runBtn" onclick="runAgents(${i})">▶ Run today's agent shift</button>
-      <button class="btn ghost" onclick="closeOffice()">Close</button>
-    </div>`;
+    <div class="row"><button class="btn" id="runBtn" onclick="runAgents(${i})">▶ Run today's agent shift</button><button class="btn ghost" onclick="closeOffice()">Close</button></div>`;
   document.getElementById("office").classList.add("on");
   renderBook(i);
 }
 function renderBook(i) {
   const bar = document.getElementById("bookbar"); if (!bar) return;
   const s = TowerLedger.summarise(loadBook(i));
-  bar.innerHTML = `<span class="stat">cash on hand <b>${usd(s.cash)}</b></span>
-    <span class="stat">revenue <b>${usd(s.revenue)}</b></span>
-    <span class="stat">cost <b>${usd(s.cost)}</b></span>
-    <span class="stat">avg margin <b>${s.shifts ? pct(s.avgMargin) : "—"}</b></span>
-    <span class="stat">best / worst <b>${s.shifts ? usd(s.best) + " / " + usd(s.worst) : "—"}</b></span>`;
+  bar.innerHTML = `<span class="stat">cash on hand <b>${usd(s.cash)}</b></span><span class="stat">revenue <b>${usd(s.revenue)}</b></span><span class="stat">cost <b>${usd(s.cost)}</b></span><span class="stat">avg margin <b>${s.shifts ? pct(s.avgMargin) : "—"}</b></span><span class="stat">best / worst <b>${s.shifts ? usd(s.best) + " / " + usd(s.worst) : "—"}</b></span>`;
   document.getElementById("book").innerHTML = bookHTML(i);
 }
 function closeOffice() { document.getElementById("office").classList.remove("on"); }
 
 async function runAgents(i) {
-  const f = FLOORS[i];
-  const btn = document.getElementById("runBtn"), feed = document.getElementById("feed");
+  const f = FLOORS[i], btn = document.getElementById("runBtn"), feed = document.getElementById("feed");
   if (!getKey()) { feed.textContent = "⚠ Connect with Pollinations first (top right) — shifts bill your own Pollen."; return; }
   btn.disabled = true; btn.textContent = "⏳ agents working…"; feed.textContent = "Running the shift — asking the floor agent for numbers, not a story…";
   const decision = localStorage.getItem("towers_decision_" + i) || "none yet";
   const systemPrompt = `You are the agent team of "${f.name}" (${f.tagline}), floor ${i + 1} of a tower of AI-run companies. Staff roles: ${f.roles}. The human owner's last decision: ${decision}. Do today's work shift and report it as numbers only.`;
   try {
-    const raw = await PolliClient.runFloor({
-      apiKey: getKey(),
-      systemPrompt,
-      prompt: TowerLedger.prompt(f.name, f.tagline, f.roles),
-      maxTokens: 240,
-    });
+    const raw = await PolliClient.runFloor({ apiKey:getKey(), systemPrompt, prompt:TowerLedger.prompt(f.name, f.tagline, f.roles), maxTokens:240 });
     const parsed = TowerLedger.parseShift(raw);
     let book = loadBook(i);
     if (!parsed.ok) {
-      book = TowerLedger.rejectShift(book);
-      saveBook(i, book); renderBook(i);
+      book = TowerLedger.rejectShift(book); saveBook(i, book); renderBook(i);
       feed.innerHTML = `<div>⚠ Shift rejected — ${esc(parsed.error)}</div><div style="color:var(--dim);margin-top:8px">Nothing was booked. The ledger only takes numbers the model actually reported.<br>Reply was: ${esc(parsed.raw.slice(0, 320)) || "(empty)"}</div>`;
     } else {
-      book = TowerLedger.applyShift(book, parsed.shift, new Date().toISOString());
-      saveBook(i, book); renderBook(i);
-      const last = book.shifts[book.shifts.length - 1];
-      const cls = last.profit > 0 ? "pos" : (last.profit < 0 ? "neg" : "");
-      feed.innerHTML = `<div class="t">[${new Date().toLocaleTimeString()}] shift booked — ${f.name}</div>`
-        + `<div style="margin-top:6px">revenue ${usd(last.revenue)} · cost ${usd(last.cost)} · profit <span class="${cls}">${usd(last.profit)}</span> · margin ${pct(last.margin)} · ${last.units} units by ${last.headcount}</div>`
-        + (last.note ? `<div style="color:var(--dim);margin-top:6px">${esc(last.note)}</div>` : "")
-        + `<div class="row" style="margin-top:10px"><span class="tag">Bring it to the owner — decision for next shift:</span>`
-        + `<button class="btn ghost" onclick="decide(${i},'reinvest in the team')">Reinvest</button>`
-        + `<button class="btn ghost" onclick="decide(${i},'raise prices')">Raise prices</button>`
-        + `<button class="btn ghost" onclick="decide(${i},'hire one more agent')">Hire</button></div>`;
+      book = TowerLedger.applyShift(book, parsed.shift, new Date().toISOString()); saveBook(i, book); renderBook(i);
+      const last = book.shifts[book.shifts.length - 1], cls = last.profit > 0 ? "pos" : (last.profit < 0 ? "neg" : "");
+      feed.innerHTML = `<div class="t">[${new Date().toLocaleTimeString()}] shift booked — ${f.name}</div><div style="margin-top:6px">revenue ${usd(last.revenue)} · cost ${usd(last.cost)} · profit <span class="${cls}">${usd(last.profit)}</span> · margin ${pct(last.margin)} · ${last.units} units by ${last.headcount}</div>${last.note ? `<div style="color:var(--dim);margin-top:6px">${esc(last.note)}</div>` : ""}<div class="row" style="margin-top:10px"><span class="tag">Bring it to the owner — decision for next shift:</span><button class="btn ghost" onclick="decide(${i},'reinvest in the team')">Reinvest</button><button class="btn ghost" onclick="decide(${i},'raise prices')">Raise prices</button><button class="btn ghost" onclick="decide(${i},'hire one more agent')">Hire</button></div>`;
     }
   } catch (e) { feed.textContent = "⚠ " + e.message; }
   btn.disabled = false; btn.textContent = "▶ Run today's agent shift";
 }
-
 function decide(i, choice) {
   localStorage.setItem("towers_decision_" + i, choice);
   const feed = document.getElementById("feed");
-  if (feed) {
-    const row = document.createElement("div");
-    row.className = "t";
-    row.style.marginTop = "8px";
-    row.textContent = "Owner decision saved: " + choice + " — it steers the next shift.";
-    feed.appendChild(row);
-  }
+  if (feed) { const row = document.createElement("div"); row.className = "t"; row.style.marginTop = "8px"; row.textContent = "Owner decision saved: " + choice + " — it steers the next shift."; feed.appendChild(row); }
 }
 
 // ---------- rent ----------
 function renderRent(i) {
   const body = document.getElementById("officeBody");
-  body.innerHTML = `
-    <h2>🏢 Vacant office — Floor ${i+1}</h2>
-    <p class="sub">Apply to rent. Bring your own agents — they run on Pollinations, you pay with your own Pollen.</p>
-    <input class="fld" id="rCompany" placeholder="Company name">
-    <input class="fld" id="rTag" placeholder="What does it do?">
-    <input class="fld" id="rRoles" placeholder="Agent roles (e.g. scout, writer, sender)">
-    <div class="row"><button class="btn" onclick="applyRent(${i})">📩 Apply</button><button class="btn ghost" onclick="closeOffice()">Close</button></div>`;
+  body.innerHTML = `<h2>🏢 Vacant office — Floor ${i+1}</h2><p class="sub">Apply to rent. Bring your own agents — they run on Pollinations, you pay with your own Pollen.</p><input class="fld" id="rCompany" placeholder="Company name"><input class="fld" id="rTag" placeholder="What does it do?"><input class="fld" id="rRoles" placeholder="Agent roles (e.g. scout, writer, sender)"><div class="row"><button class="btn" onclick="applyRent(${i})">📩 Apply</button><button class="btn ghost" onclick="closeOffice()">Close</button></div>`;
   document.getElementById("office").classList.add("on");
 }
 function applyRent(i) {
   const name = document.getElementById("rCompany").value.trim();
   if (!name) return alert("Company name required");
-  FLOORS[i] = { name, tagline: document.getElementById("rTag").value.trim() || "new business", roles: document.getElementById("rRoles").value.trim() || "founder agent", };
-  localStorage.setItem("towers_floors", JSON.stringify(FLOORS));
-  buildTower(); closeOffice();
+  FLOORS[i] = { name, tagline:document.getElementById("rTag").value.trim() || "new business", roles:document.getElementById("rRoles").value.trim() || "founder agent" };
+  localStorage.setItem("towers_floors", JSON.stringify(FLOORS)); buildTower(); closeOffice();
 }
 
 // ---------- directory ----------
 function openDir() {
   const body = document.getElementById("officeBody");
-  body.innerHTML = `<h2>🏢 Tower directory</h2><p class="sub">${FLOORS.filter(f=>!f.vacant).length} companies · every floor runs agents on Pollinations</p>
-  <div class="dir">${FLOORS.map((f,i)=>`<div class="dcard" style="cursor:${f.vacant?"pointer":"default"}" ${f.vacant?`onclick="closeOffice();openOffice(${i})"`:""}><b>F${i+1} · ${f.name}</b><span>${f.tagline}${f.vacant?" — apply to rent":""}</span>` + (f.vacant?"":`<span style="display:block;margin-top:6px;color:var(--acc2)">${(()=>{const s=TowerLedger.summarise(loadBook(i));return s.shifts?usd(s.cash)+" cash · "+pct(s.avgMargin)+" margin · "+s.shifts+" shifts":"no shifts booked yet";})()}</span>`) + `</div>`).join("")}</div>
-  <div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeOffice()">Close</button></div>`;
+  body.innerHTML = `<h2>🏢 Tower directory</h2><p class="sub">${FLOORS.filter(f=>!f.vacant).length} companies · every floor runs agents on Pollinations</p><div class="dir">${FLOORS.map((f,i)=>`<div class="dcard" style="cursor:${f.vacant?"pointer":"default"}" ${f.vacant?`onclick="closeOffice();openOffice(${i})"`:""}><b>F${i+1} · ${f.name}</b><span>${f.tagline}${f.vacant?" — apply to rent":""}</span>`+(f.vacant?"":`<span style="display:block;margin-top:6px;color:var(--acc2)">${(()=>{const s=TowerLedger.summarise(loadBook(i));return s.shifts?usd(s.cash)+" cash · "+pct(s.avgMargin)+" margin · "+s.shifts+" shifts":"no shifts booked yet";})()}</span>`)+`</div>`).join("")}</div><div class="row" style="margin-top:14px"><button class="btn ghost" onclick="closeOffice()">Close</button></div>`;
   document.getElementById("office").classList.add("on");
 }
 
-buildTower();
-refreshTowerBook();
+buildTower(); refreshTowerBook();
 </script>
 </body>
 </html>
